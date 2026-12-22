@@ -157,11 +157,19 @@ RestartSec=10
 WantedBy=multi-user.target
 ```
 
-ZeroJudge_Server 會到 `/etc/init.d/` 找名字開頭是 `tomcat` 的檔案，用它來判斷 Tomcat 的名稱，找不到的話權限設定那一段會失敗。建立一個轉給 systemd 的小檔案：
+ZeroJudge_Server 會到 `/etc/init.d/` 找名字開頭是 `tomcat` 的檔案，用它來判斷 Tomcat 的名稱，找不到的話權限設定那一段會失敗。建立一個轉給 systemd 的小檔案。開頭那段 `### BEGIN INIT INFO` 不能省略，少了它下一步的 `systemctl enable` 會失敗，Tomcat 就不會啟動，也不會開機自動啟動：
 
 ```bash
 sudo tee /etc/init.d/tomcat9 > /dev/null <<'EOF'
 #!/bin/sh
+### BEGIN INIT INFO
+# Provides:          tomcat9
+# Required-Start:    $remote_fs $network
+# Required-Stop:     $remote_fs $network
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Short-Description: Apache Tomcat 9 (ZeroJudge)
+### END INIT INFO
 # ZeroJudge_Server 會在 /etc/init.d/ 找 tomcat* 來判斷 Tomcat 名稱。
 # 真正的服務由 systemd 的 tomcat9.service 管理，這裡只是轉交給 systemctl。
 exec systemctl "$1" tomcat9
@@ -176,6 +184,8 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now tomcat9
 sudo systemctl status tomcat9
 ```
+
+`status` 應該顯示 `enabled` 和 `active (running)`。如果是 `disabled` 和 `inactive (dead)`，代表上一步 `enable` 失敗了，請往上看它的錯誤訊息；最常見的是 `/etc/init.d/tomcat9` 少了 `### BEGIN INIT INFO` 那段，補上後再執行一次 `sudo systemctl enable --now tomcat9`。
 
 確認有在跑（應該看到 `HTTP/1.1 200`）：
 
